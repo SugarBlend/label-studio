@@ -134,7 +134,7 @@ const KeyPointRegionModel = types.compose(
 
 const HtxKeyPointView = ({ item, setShapeRef }) => {
   const { store } = item;
-  const { suggestion } = useContext(ImageViewContext) ?? {};
+  const { suggestion, segmentScale } = useContext(ImageViewContext) ?? {};
 
   const regionStyles = useRegionStyles(item, {
     includeFill: true,
@@ -157,7 +157,7 @@ const HtxKeyPointView = ({ item, setShapeRef }) => {
   const stage = item.parent?.stageRef;
 
   if (!item.parent) return null;
-  if (!item.inViewPort) return null;
+  if (segmentScale === undefined && !item.inViewPort) return null;
 
   return (
     <Fragment>
@@ -166,7 +166,7 @@ const HtxKeyPointView = ({ item, setShapeRef }) => {
         y={item.canvasY}
         ref={(el) => setShapeRef(el)}
         // keypoint should always be the same visual size
-        radius={Math.max(item.canvasWidth, 2) / item.parent?.zoomScale}
+        radius={Math.max(item.canvasWidth, 2) / (segmentScale ?? item.parent?.zoomScale)}
         // fixes performance, but opactity+borders might look not so good
         perfectDrawEnabled={false}
         // for some reason this scaling doesn't work, so moved this to radius
