@@ -74,6 +74,61 @@ export const Labeling = injector(
       document.body.dataset.lsfLabeling = "true";
     }, []);
 
+    // Quick-view arrows are owned by Data Manager, not the image editor.
+    // Register before initLabeling creates the editor's capture listeners.
+    useEffect(() => {
+      if (!isExplorerMode || isLabelStream) return;
+      let navigating = false;
+      const navigate = async (event) => {
+        if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
+            event.shiftKey || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+        const target = event.target;
+        if (target?.closest?.("input:not([type='checkbox']):not([type='radio']), textarea, select, [contenteditable]:not([contenteditable='false']), [role='textbox'], [role='slider'], [role='combobox']")) return;
+        // Ant Design leaves hidden dialogs mounted. Test actual visibility.
+        const modalOpen = Array.from(document.querySelectorAll(".modal-ls, .ant-modal-wrap, [role='dialog']")).some(node =>
+          node.getClientRects().length > 0 && getComputedStyle(node).visibility !== "hidden" &&
+          !node.closest('[aria-hidden="true"]'));
+        if (modalOpen) return;
+        const wrapper = SDK.lsf;
+        const editor = wrapper?.lsf;
+        const data = store.dataStore;
+        if (!wrapper || !data || editor?.settings?.enableHotkeys === false) return;
+        if (editor?.annotationStore?.selected?.isDrawing) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (event.repeat || navigating || wrapper.frozen || data.loadingItem || editor?.isLoading) return;
+        const direction = event.key === "ArrowRight" ? 1 : -1;
+        const selectedId = data.selectedId ?? data.selected?.id ?? wrapper.task?.id;
+        navigating = true;
+        try {
+          let index = data.list.findIndex(row => String(row.id) === String(selectedId));
+          if (index < 0) return;
+          let next = data.list[index + direction];
+          if (!next && direction > 0 && data.hasNextPage && !data.loading) {
+            await data.fetch({ interaction: "scroll" });
+            if (String(data.selectedId) !== String(selectedId)) return;
+            index = data.list.findIndex(row => String(row.id) === String(selectedId));
+            next = index >= 0 ? data.list[index + 1] : undefined;
+          }
+          if (!next || String(next.id) === String(selectedId)) return;
+          // Match the existing table click behavior. A draft error must be
+          // visible, but do not introduce a new await that blocks navigation.
+          void wrapper.saveDraft().catch(error => console.error("Could not save draft", error));
+          store.startLabeling(next);
+        } catch (error) {
+          console.error("Could not navigate to adjacent task", error);
+        } finally {
+          navigating = false;
+        }
+      };
+      document.body.dataset.dmArrowNavigation = "true";
+      window.addEventListener("keydown", navigate, true);
+      return () => {
+        window.removeEventListener("keydown", navigate, true);
+        delete document.body.dataset.dmArrowNavigation;
+      };
+    }, [store, SDK, isExplorerMode, isLabelStream]);
+
     useEffect(() => {
       if (!isLabelStream) SDK.on("taskSelected", initLabeling);
 
@@ -128,52 +183,6 @@ export const Labeling = injector(
         delete document.body.dataset.lsfLabeling;
       };
     }, []);
-
-    // Quick-view navigation follows the filtered/sorted Data Manager list,
-    // not the editor's annotation/task history.
-    useEffect(() => {
-      if (!isExplorerMode || isLabelStream) return;
-      let navigating = false;
-      const navigate = async (event) => {
-        if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey ||
-            event.metaKey || event.shiftKey || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
-        if (event.target?.closest?.("input, textarea, select, [contenteditable]:not([contenteditable='false']), [role='textbox'], [role='slider'], [role='combobox'], [role='dialog']")) return;
-        if (document.querySelector('.modal-ls.visible, .modal-ls.appear, .ant-modal-wrap:not([style*="display: none"])')) return;
-        const editor = SDK.lsf;
-        const data = store.dataStore;
-        if (!editor || !data?.selected || editor.store?.settings?.enableHotkeys === false) return;
-        if (editor.store?.annotationStore?.selected?.isDrawing) return;
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        if (event.repeat || navigating || data.isLoading || store.loadingData) return;
-        const direction = event.key === "ArrowRight" ? 1 : -1;
-        const selectedId = data.selected.id;
-        navigating = true;
-        try {
-          let index = data.list.findIndex(row => row.id === selectedId);
-          if (index < 0) return;
-          let next = data.list[index + direction];
-          if (!next && direction > 0 && data.hasNextPage && !data.loading) {
-            await data.fetch();
-            if (data.selected?.id !== selectedId) return;
-            index = data.list.findIndex(row => row.id === selectedId);
-            next = index >= 0 ? data.list[index + 1] : undefined;
-          }
-          if (!next || next.id === selectedId) return;
-          // Use exactly the same save/start path as clicking a table row.
-          await editor.saveDraft();
-          if (data.selected?.id !== selectedId) return;
-          store.startLabeling(next);
-        } catch (error) {
-          console.error("Could not navigate to adjacent task", error);
-        } finally {
-          navigating = false;
-        }
-      };
-      // Window capture runs before editor keyboard handlers registered on mount.
-      window.addEventListener("keydown", navigate, true);
-      return () => window.removeEventListener("keydown", navigate, true);
-    }, [store, SDK, isExplorerMode, isLabelStream]);
 
     const onResize = useCallback((width) => {
       view.setLabelingTableWidth(width);
