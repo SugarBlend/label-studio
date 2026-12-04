@@ -96,6 +96,7 @@ export const SegmentedStage = observer(({ item, fallback, handlers }) => {
   const stage = useRef(null);
   const host = useRef(null);
   const gesture = useRef(null);
+  const lastCtrlPress = useRef(null);
   const previousFrame = useRef(item.currentImage);
   const sources = sourceSegments(config,item.stageWidth,item.stageHeight,item.naturalWidth,item.naturalHeight);
   const supported = sources.length > 0 && !item.rotation;
@@ -136,7 +137,16 @@ export const SegmentedStage = observer(({ item, fallback, handlers }) => {
     item.getToolsManager().findSelectedTool()?.fullName === "ZoomPanTool"));
   const onDown = e => {
     if (!supported || item.pendingImageIndex != null) return;
-    if (e.button === 0 && (e.ctrlKey || e.metaKey)) { consume(e); return; }
+    if (e.button === 0 && (e.ctrlKey || e.metaKey)) {
+      consume(e);
+      const last = lastCtrlPress.current;
+      const now = performance.now();
+      if (last && now-last.time < 450 && Math.hypot(e.clientX-last.x,e.clientY-last.y)<8) {
+        lastCtrlPress.current=null;
+        onDouble(e);
+      } else lastCtrlPress.current={time:now,x:e.clientX,y:e.clientY};
+      return;
+    }
     const tile = tileFor(e);
     if (layout && panEvent(e)) {
       consume(e);
@@ -180,7 +190,7 @@ export const SegmentedStage = observer(({ item, fallback, handlers }) => {
     const wheel=e=>{
       if (item.pendingImageIndex != null || item.isDrawing) return;
       const tile=tileFor(e);
-      if (!tile) return;
+      if (!tile) { if(e.ctrlKey||e.metaKey) consume(e); return; }
       if (e.ctrlKey || e.metaKey) {
         consume(e);
         const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?layout.height:1);
@@ -215,7 +225,7 @@ export const SegmentedStage = observer(({ item, fallback, handlers }) => {
     onMouseDownCapture={e=>{if ((e.ctrlKey||e.metaKey)&&e.button===0 || layout&&panEvent(e)) consume(e);}}
     onMouseUpCapture={e=>{if ((e.ctrlKey||e.metaKey)&&e.button===0 || gesture.current) consume(e);}}
     onClickCapture={e=>{if ((e.ctrlKey||e.metaKey)&&e.button===0) consume(e);}}
-    onDoubleClickCapture={onDouble}>
+    onDoubleClickCapture={e=>{if(e.ctrlKey||e.metaKey) consume(e);}}>
     {layout ? <Stage ref={stageRef} width={layout.width} height={layout.height} style={{position:"absolute",inset:0,pointerEvents:item.pendingImageIndex!=null?"none":"auto"}}
       onMouseDown={e=>{const t=tileAtScreen(layout,e.currentTarget.getPointerPosition());if(!t)return;e.currentTarget.setAttr("segmentGestureTile",t.id);handlers.onMouseDown(e);}}
       onMouseMove={handlers.onMouseMove}
