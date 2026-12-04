@@ -3,6 +3,7 @@ import { inject } from "mobx-react";
 import { destroy, getRoot, getType, isAlive, types } from "mobx-state-tree";
 
 import ImageView from "../../../components/ImageView/ImageView";
+import { stageSegmentLayout, tileAtScreen, tileAtSource, toSource, toScreen, clampSource } from "../../../components/ImageView/segmentViewport";
 import { customTypes } from "../../../core/CustomTypes";
 import Registry from "../../../core/Registry";
 import { AnnotationMixin } from "../../../mixins/AnnotationMixin";
@@ -1440,6 +1441,7 @@ const Model = types
 
     event(name, ev, screenX, screenY) {
       const [canvasX, canvasY] = self.fixZoomedCoords([screenX, screenY]);
+      if (!Number.isFinite(canvasX) || !Number.isFinite(canvasY)) return;
 
       const x = self.canvasToInternalX(canvasX);
       const y = self.canvasToInternalY(canvasY);
@@ -1457,6 +1459,15 @@ const CoordsCalculations = types
         return [x, y];
       }
 
+      const layout = stageSegmentLayout(self.stageRef);
+      if (layout) {
+        const locked = self.stageRef.getAttr("segmentGestureTile");
+        const tile = layout.tiles.find(t => t.id === locked) ?? tileAtScreen(layout, { x, y });
+        if (!tile) return [NaN, NaN];
+        const p = clampSource(tile, toSource(tile, { x, y }), layout);
+        return [p.x, p.y];
+      }
+
       // good official way, but maybe a bit slower and with repeating cloning
       const p = self.stageRef.getAbsoluteTransform().copy().invert().point({ x, y });
 
@@ -1465,6 +1476,13 @@ const CoordsCalculations = types
 
     // convert image coords to screen coords considering zoom
     zoomOriginalCoords([x, y]) {
+      const layout = stageSegmentLayout(self.stageRef);
+      if (layout) {
+        const tile = tileAtSource(layout, { x, y });
+        if (!tile) return [NaN, NaN];
+        const p = toScreen(tile, { x, y });
+        return [p.x, p.y];
+      }
       const p = self.stageRef.getAbsoluteTransform().point({ x, y });
 
       return [p.x, p.y];
