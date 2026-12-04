@@ -214,9 +214,51 @@ export const SegmentedStage = observer(({ item, fallback, handlers }) => {
     window.addEventListener("keydown",escape,true);
     return ()=>window.removeEventListener("keydown",escape,true);
   },[item,key]);
-  const imageEntity=item.currentImageEntity;
-  const image=item.imageRef?.complete && item.imageRef?.naturalWidth>0 && item.imageRef.src===imageEntity?.currentSrc
-    ? item.imageRef : imageEntity?.decodedImage;
+  // A new annotation owns a different ImageEntity even when it shows the
+  // same task image. DOM refs are assigned after render, and image.complete
+  // is not observable. Always resolve the current source independently.
+  const imageEntity = item.currentImageEntity;
+  const src = imageEntity?.currentSrc;
+  const [loaded, setLoaded] = useState(null);
+  const matches = (candidate) => {
+    if (!src || !candidate?.complete || !candidate.naturalWidth) return false;
+    try {
+      return candidate.src === new URL(src, document.baseURI).href;
+    } catch {
+      return false;
+    }
+  };
+  const domImage = matches(item.imageRef) ? item.imageRef : null;
+  const decoded = matches(imageEntity?.decodedImage) ? imageEntity.decodedImage : null;
+  const image = domImage ?? decoded ?? (loaded?.source === src && matches(loaded.image) ? loaded.image : null);
+
+  useEffect(() => {
+    if (!layout || !src || !imageEntity?.downloaded) return;
+    if (domImage || decoded) {
+      // Hold a source-keyed reference even if annotation replacement clears
+      // the old DOM ref before the new image element has been mounted.
+      setLoaded({ source: src, image: domImage ?? decoded });
+      return;
+    }
+    let cancelled = false;
+    const candidate = new window.Image();
+    if (item.imageCrossOrigin) candidate.crossOrigin = item.imageCrossOrigin;
+    const ready = () => {
+      if (!cancelled && candidate.naturalWidth > 0) setLoaded({ source: src, image: candidate });
+    };
+    candidate.onload = ready;
+    candidate.onerror = () => {
+      if (!cancelled) console.warn("Segmented canvas could not load its current image");
+    };
+    candidate.src = src;
+    if (candidate.complete) ready();
+    return () => {
+      cancelled = true;
+      candidate.onload = null;
+      candidate.onerror = null;
+    };
+    // Only restart loading for actual source changes, not for each zoom/pan.
+  }, [!!layout, src, imageEntity, imageEntity?.downloaded, domImage, decoded, item.imageCrossOrigin]);
   const stageRef=useMemo(()=>node=>{stage.current=node;item.setStageRef(node);},[item]);
   if (!supported) return fallback;
   return <div ref={host} style={{position:"absolute",inset:0,touchAction:"none"}}
