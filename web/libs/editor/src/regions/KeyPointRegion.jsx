@@ -14,6 +14,7 @@ import { AreaMixin } from "../mixins/AreaMixin";
 import { KonvaRegionMixin } from "../mixins/KonvaRegion";
 import { ImageModel } from "../tags/object/Image";
 import { createDragBoundFunc } from "../utils/image";
+import { stageSegmentLayout, tileAtSource, clampSource } from "../components/ImageView/segmentViewport";
 import { AliveRegion } from "./AliveRegion";
 import { EditableRegion } from "./EditableRegion";
 import Constants from "../core/Constants";
@@ -72,8 +73,17 @@ const Model = types
       };
       const point = self.control?.getSnappedPoint(internal) ?? internal;
 
-      self.x = point.x;
-      self.y = point.y;
+      if (![point.x, point.y].every(Number.isFinite)) return;
+      const image = self.parent;
+      const layout = stageSegmentLayout(image.stageRef);
+      const tile = layout && tileAtSource(layout, { x: self.canvasX, y: self.canvasY });
+      let bounded = { x: Math.max(0, Math.min(100, point.x)), y: Math.max(0, Math.min(100, point.y)) };
+      if (tile) {
+        const pos = clampSource(tile, { x: image.internalToCanvasX(bounded.x), y: image.internalToCanvasY(bounded.y) }, layout);
+        bounded = { x: image.canvasToInternalX(pos.x), y: image.canvasToInternalY(pos.y) };
+      }
+      self.x = bounded.x;
+      self.y = bounded.y;
     },
 
     updateImageSize() {},
