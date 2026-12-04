@@ -129,6 +129,52 @@ export const Labeling = injector(
       };
     }, []);
 
+    // Quick-view navigation follows the filtered/sorted Data Manager list,
+    // not the editor's annotation/task history.
+    useEffect(() => {
+      if (!isExplorerMode || isLabelStream) return;
+      let navigating = false;
+      const navigate = async (event) => {
+        if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey ||
+            event.metaKey || event.shiftKey || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+        if (event.target?.closest?.("input, textarea, select, [contenteditable]:not([contenteditable='false']), [role='textbox'], [role='slider'], [role='combobox'], [role='dialog']")) return;
+        if (document.querySelector('.modal-ls.visible, .modal-ls.appear, .ant-modal-wrap:not([style*="display: none"])')) return;
+        const editor = SDK.lsf;
+        const data = store.dataStore;
+        if (!editor || !data?.selected || editor.store?.settings?.enableHotkeys === false) return;
+        if (editor.store?.annotationStore?.selected?.isDrawing) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (event.repeat || navigating || data.isLoading || store.loadingData) return;
+        const direction = event.key === "ArrowRight" ? 1 : -1;
+        const selectedId = data.selected.id;
+        navigating = true;
+        try {
+          let index = data.list.findIndex(row => row.id === selectedId);
+          if (index < 0) return;
+          let next = data.list[index + direction];
+          if (!next && direction > 0 && data.hasNextPage && !data.loading) {
+            await data.fetch();
+            if (data.selected?.id !== selectedId) return;
+            index = data.list.findIndex(row => row.id === selectedId);
+            next = index >= 0 ? data.list[index + 1] : undefined;
+          }
+          if (!next || next.id === selectedId) return;
+          // Use exactly the same save/start path as clicking a table row.
+          await editor.saveDraft();
+          if (data.selected?.id !== selectedId) return;
+          store.startLabeling(next);
+        } catch (error) {
+          console.error("Could not navigate to adjacent task", error);
+        } finally {
+          navigating = false;
+        }
+      };
+      // Window capture runs before editor keyboard handlers registered on mount.
+      window.addEventListener("keydown", navigate, true);
+      return () => window.removeEventListener("keydown", navigate, true);
+    }, [store, SDK, isExplorerMode, isLabelStream]);
+
     const onResize = useCallback((width) => {
       view.setLabelingTableWidth(width);
       // trigger resize events inside LSF
