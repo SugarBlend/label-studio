@@ -140,7 +140,17 @@ const KeyPointRegionModel = types.compose(
   KonvaRegionMixin,
   EditableRegion,
   Model,
-);
+).preProcessSnapshot((snapshot) => {
+  // Normalize imported predictions and existing annotations at the editor
+  // model boundary. Do not mutate the API result or its source snapshot.
+  const clamp = (value) => typeof value === "number" && Number.isFinite(value)
+    ? Math.max(0, Math.min(100, value))
+    : value;
+  const x = clamp(snapshot.x);
+  const y = clamp(snapshot.y);
+  if (x === snapshot.x && y === snapshot.y) return snapshot;
+  return { ...snapshot, x, y };
+});
 
 const HtxKeyPointView = ({ item, setShapeRef }) => {
   const { store } = item;
