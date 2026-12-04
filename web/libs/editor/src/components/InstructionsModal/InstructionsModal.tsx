@@ -1,5 +1,5 @@
 import type React from "react";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Modal } from "antd";
 import { sanitizeHtml } from "../../utils/html";
 import { attachInstructionMedia } from "./instructionMedia";
@@ -15,11 +15,14 @@ export const InstructionsModal = ({
   visible: boolean;
   onCancel: () => void;
 }) => {
-  const content = useRef<HTMLDivElement>(null);
+  const [content, setContent] = useState<HTMLDivElement | null>(null);
+  const html = useMemo(() => typeof children === "string" ? sanitizeHtml(children) : null, [children]);
+  // Ant Design mounts modal content through a portal, potentially after the
+  // parent effect has fired. Observe the actual mounted content node.
   useEffect(() => {
-    if (!visible || typeof children !== "string" || !content.current) return;
-    return attachInstructionMedia(content.current);
-  }, [visible, children]);
+    if (!visible || html === null || !content) return;
+    return attachInstructionMedia(content);
+  }, [visible, html, content]);
 
   return (
     <Modal title="" open={visible} maskClosable footer={null} closable onCancel={onCancel}
@@ -30,9 +33,9 @@ export const InstructionsModal = ({
         padding: "20px 24px", margin: 0, fontWeight: 400, fontSize: 24 }}>
         {title}
       </h2>
-      <div ref={content} style={{ padding: "0 24px 24px", overflowWrap: "anywhere" }}>
-        {typeof children === "string" ? (
-          <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(children) }} />
+      <div style={{ padding: "0 24px 24px", overflowWrap: "anywhere" }}>
+        {html !== null ? (
+          <div ref={setContent} dangerouslySetInnerHTML={{ __html: html }} />
         ) : children}
       </div>
     </Modal>
