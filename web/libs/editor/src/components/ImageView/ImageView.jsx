@@ -968,10 +968,26 @@ export default observer(
       });
     }, 16);
 
+    handleFrameArrow = (event) => {
+      const { item, store } = this.props;
+      if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      if (event.target?.closest?.("input, textarea, select, button, [contenteditable]:not([contenteditable='false']), [role='textbox'], [role='dialog']")) return;
+      if (!isAlive(item) || !item.isMultiItem || !store.settings.enableHotkeys || store.annotationStore.viewingAll || item.isDrawing || this.mouseDown) return;
+      const current = item.pendingImageIndex ?? item.currentImage;
+      if (!Number.isInteger(current)) return;
+      const next = current + (event.key === "ArrowRight" ? 1 : -1);
+      if (next < 0 || next >= item.parsedValueList.length) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (!event.repeat) item.setCurrentImage(next);
+    };
+
     componentDidMount() {
       const { item } = this.props;
 
       window.addEventListener("resize", this.onResize);
+      window.addEventListener("keydown", this.handleFrameArrow, true);
       this.attachObserver(item.containerRef);
       this.updateReadyStatus();
 
@@ -997,6 +1013,7 @@ export default observer(
     componentWillUnmount() {
       this.detachObserver();
       window.removeEventListener("resize", this.onResize);
+      window.removeEventListener("keydown", this.handleFrameArrow, true);
       this.cancelTransitionRelease();
       const { item } = this.props;
       if (item && isAlive(item)) item.clearFrameTransitionOverlay();
