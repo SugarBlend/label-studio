@@ -2,8 +2,9 @@ import { observer } from "mobx-react";
 import { isAlive } from "mobx-state-tree";
 
 import type { IReactComponent } from "mobx-react/dist/types/IReactComponent";
-import { type ExoticComponent, Fragment, type ReactNode, useCallback } from "react";
+import { type ExoticComponent, Fragment, type ReactNode, useCallback, useContext } from "react";
 import { Portal } from "react-konva-utils";
+import { ImageViewContext } from "../components/ImageView/ImageViewContext";
 
 type Region = {
   annotation: any;
@@ -34,7 +35,8 @@ export const AliveRegion = (RegionComponent: IReactComponent<RegionComponentProp
 
   return observer(({ item, ...rest }: RegionComponentProps) => {
     const canRender = options?.renderHidden || !item.hidden;
-    const shouldNotUsePortal = options?.shouldNotUsePortal;
+    const segment = useContext(ImageViewContext).segmentScale;
+    const shouldNotUsePortal = options?.shouldNotUsePortal || segment !== undefined;
     const Wrapper = (shouldNotUsePortal ? Fragment : Portal) as ExoticComponent<PortalProps>;
     const wrapperProps = shouldNotUsePortal ? {} : { selector: ".selection-regions-layer", enabled: item.inSelection };
     const isInTree = !!item.annotation;
