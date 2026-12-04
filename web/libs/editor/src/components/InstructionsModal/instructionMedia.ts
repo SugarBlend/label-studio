@@ -61,11 +61,12 @@ export function attachInstructionMedia(root: HTMLElement) {
   root.querySelectorAll<HTMLImageElement | HTMLVideoElement>(".media-with-link > img, .media-with-link > video").forEach(media => {
     const wrapper = media.parentElement;
     const link = wrapper?.querySelector<HTMLAnchorElement>("a.media-yandex-link");
+    if (link) { link.target = "_blank"; link.rel = "noopener noreferrer"; }
     const key = publicLink(link?.href ?? "");
     if (!wrapper || !key || media.getAttribute("src")) return;
     let loading = false;
     const video = media instanceof HTMLVideoElement ? media : null;
-    const autoplay = video && (video.id === "bodyKeypointsVideo1" || video.id === "handKeypointsVideo");
+    const autoplay = video && (video.id === "bodyKeypointsVideo1" || video.id === "handKeypointsVideo" || !!video.closest(".ref-card"));
     if (video) {
       video.controls = true;
       video.playsInline = true;
@@ -113,19 +114,20 @@ export function attachInstructionMedia(root: HTMLElement) {
     const start = () => void load();
     const fullscreen = () => {
       if (video) { void video.requestFullscreen?.().catch(() => {}); }
-      else if (media.complete && media.naturalWidth) void media.requestFullscreen?.().catch(() => {});
+      else if (media instanceof HTMLImageElement && media.complete && media.naturalWidth) void media.requestFullscreen?.().catch(() => {});
     };
     media.addEventListener("instruction-media-load", start);
     media.addEventListener(video ? "loadedmetadata" : "load", loaded);
     media.addEventListener("error", failed);
-    media.addEventListener("dblclick", fullscreen);
+    const fullscreenEvent = video ? "dblclick" : "click";
+    media.addEventListener(fullscreenEvent, fullscreen);
     retry.addEventListener("click", retryLoad);
     if (observer) observer.observe(media); else start();
     cleanups.push(() => {
       media.removeEventListener("instruction-media-load", start);
       media.removeEventListener(video ? "loadedmetadata" : "load", loaded);
       media.removeEventListener("error", failed);
-      media.removeEventListener("dblclick", fullscreen);
+      media.removeEventListener(fullscreenEvent, fullscreen);
       retry.removeEventListener("click", retryLoad);
       if (video) video.pause();
       media.removeAttribute("src");
