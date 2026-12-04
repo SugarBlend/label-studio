@@ -97,6 +97,29 @@ describe("KeyPointRegion", () => {
       region = root.region;
     });
 
+    it.each([
+      [-12, 45, 0, 45],
+      [115, 70, 100, 70],
+      [45, -8, 45, 0],
+      [110, 120, 100, 100],
+      [35.5, 60.25, 35.5, 60.25],
+      [0, 100, 0, 100],
+    ])("clamps imported keypoint (%s, %s) to (%s, %s)", (x, y, expectedX, expectedY) => {
+      const snapshot = { ...getSnapshot(region), x, y };
+      const imported = TestRoot.create({ image: { id: "img1" }, region: snapshot }).region;
+      expect(imported.x).toBe(expectedX);
+      expect(imported.y).toBe(expectedY);
+      expect(imported.serialize().value).toEqual({ x: expectedX, y: expectedY, width: 10 });
+      expect(snapshot.x).toBe(x);
+      expect(snapshot.y).toBe(y);
+    });
+
+    it("clamps coordinates when applying a replacement snapshot", () => {
+      applySnapshot(region, { ...getSnapshot(region), x: -5, y: 105 });
+      expect(region.x).toBe(0);
+      expect(region.y).toBe(100);
+    });
+
     it("bboxCoords returns correct bounds", () => {
       expect(region.bboxCoords).toEqual({
         left: 40,
@@ -197,7 +220,7 @@ describe("KeyPointRegion", () => {
       const regionWithControl = rootWithControl.region;
       regionWithControl.setPosition(100, 200);
       expect(regionWithControl.x).toBe(60);
-      expect(regionWithControl.y).toBe(120);
+      expect(regionWithControl.y).toBe(100);
     });
   });
 
