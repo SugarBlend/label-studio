@@ -1,3 +1,4 @@
+import { stageSegmentLayout, tileAtSource, regionAnchor, toSource, toScreen, clampSource } from "../components/ImageView/segmentViewport";
 import Konva from "konva";
 
 export function reverseCoordinates(r1, r2) {
@@ -138,8 +139,18 @@ export function fixRectToFit(rect, stageWidth, stageHeight) {
 export function createDragBoundFunc(item, offset = { x: 0, y: 0 }) {
   const { parent: image } = item;
 
-  return (pos) =>
-    image.fixForZoomWrapper(pos, (pos) => {
+  return (pos) => {
+    const layout = stageSegmentLayout(image.stageRef);
+    if (layout) {
+      const tile = tileAtSource(layout, regionAnchor(item));
+      if (!tile) return item.shapeRef?.getAbsolutePosition?.() ?? pos;
+      const p = toSource(tile, pos);
+      if (item.type === "keypointregion") return toScreen(tile, clampSource(tile, p, layout));
+      const anchor = regionAnchor(item);
+      const center = clampSource(tile, { x: p.x + anchor.x - item.canvasX, y: p.y + anchor.y - item.canvasY }, layout);
+      return toScreen(tile, { x: center.x - anchor.x + item.canvasX, y: center.y - anchor.y + item.canvasY });
+    }
+    return image.fixForZoomWrapper(pos, (pos) => {
       let { x, y } = pos;
 
       x = image.canvasToInternalX(x);
@@ -186,6 +197,7 @@ export function createDragBoundFunc(item, offset = { x: 0, y: 0 }) {
 
       return { x: image.internalToCanvasX(x), y: image.internalToCanvasY(y) };
     });
+  };
 }
 
 /**
