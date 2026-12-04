@@ -4,6 +4,7 @@ import { generatePath, useHistory } from "react-router";
 import { Link, NavLink } from "react-router-dom";
 import { Spinner } from "../../components";
 import { modal } from "../../components/Modal/Modal";
+import { attachInstructionMedia } from "@humansignal/core/lib/utils/instructionMedia";
 import { Space } from "../../components/Space/Space";
 import { useAPI } from "../../providers/ApiProvider";
 import { useProject } from "../../providers/ProjectProvider";
@@ -16,6 +17,19 @@ import { ExportPage } from "../ExportPage/ExportPage";
 import { APIConfig } from "./api-config";
 
 import "./DataManager.scss";
+
+// The Data Manager has its own instructions modal, separate from the editor.
+const InstructionBody = ({ html }) => {
+  const [node, setNode] = useState(null);
+  useEffect(() => {
+    if (!node) return;
+    return attachInstructionMedia(node);
+  }, [node, html]);
+  return <div ref={setNode} style={{ overflowWrap: "anywhere", minWidth: 0 }}
+    dangerouslySetInnerHTML={{ __html: html }} />;
+};
+
+const instructionModalStyle = { width: "min(1600px, 94vw)", maxWidth: "94vw" };
 
 const loadDependencies = () => [import("@humansignal/datamanager"), import("@humansignal/editor")];
 
@@ -266,8 +280,8 @@ DataManagerPage.context = ({ dmRef }) => {
     if (isLabelStream && show_instruction && expert_instruction) {
       modal({
         title: "Labeling Instructions",
-        body: <div dangerouslySetInnerHTML={{ __html: expert_instruction }} />,
-        style: { width: 680 },
+        body: <InstructionBody html={expert_instruction} />,
+        style: instructionModalStyle,
       });
     }
   };
@@ -297,13 +311,8 @@ DataManagerPage.context = ({ dmRef }) => {
           onClick={() => {
             modal({
               title: "Instructions",
-              body: () => (
-                <div
-                  dangerouslySetInnerHTML={{
-                    __html: project.expert_instruction,
-                  }}
-                />
-              ),
+              body: <InstructionBody html={project.expert_instruction} />,
+              style: instructionModalStyle,
             });
           }}
         >
