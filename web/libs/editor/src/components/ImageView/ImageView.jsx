@@ -738,6 +738,7 @@ export default observer(
      * Mouse up outside the canvas
      */
     handleGlobalMouseUp = (e) => {
+      this.mouseDown = false;
       window.removeEventListener("mousemove", this.handleGlobalMouseMove);
       window.removeEventListener("mouseup", this.handleGlobalMouseUp);
 
@@ -969,19 +970,44 @@ export default observer(
       });
     }, 16);
 
+    // Release outside the Stage (including a captured segment pan) must not
+    // leave the keyboard navigation permanently blocked by a stale mouse flag.
+    releaseFramePointer = () => {
+      this.mouseDown = false;
+    };
+
     handleFrameArrow = (event) => {
       const { item, store } = this.props;
       if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-      if (event.target?.closest?.("input, textarea, select, button, [contenteditable]:not([contenteditable='false']), [role='textbox'], [role='dialog']")) return;
-      if (!isAlive(item) || !item.isMultiItem || !store.settings.enableHotkeys || store.annotationStore.viewingAll || item.isDrawing || this.mouseDown) return;
-      const current = item.pendingImageIndex ?? item.currentImage;
-      if (!Number.isInteger(current)) return;
-      const next = current + (event.key === "ArrowRight" ? 1 : -1);
-      if (next < 0 || next >= item.parsedValueList.length) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      if (!event.repeat) item.setCurrentImage(next);
+      if (event.target?.closest?.("input, textarea, select, [contenteditable]:not([contenteditable='false']), [role='textbox'], [role='dialog'], [role='slider'], [role='combobox']")) return;
+      if (!isAlive(item) || !store.settings.enableHotkeys || store.annotationStore.viewingAll || item.isDrawing || item.annotation?.isDrawing || this.mouseDown) return;
+      const forward = event.key === "ArrowRight";
+      const consume = () => {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      };
+
+      // A video stored as an Image valueList uses the image pagination.
+      // Keep navigation within that list, including while a frame is loading.
+      if (item.multiImage || item.isMultiItem) {
+        const current = item.pendingImageIndex ?? item.currentImage;
+        const count = item.parsedValueList?.length ?? 0;
+        if (Number.isInteger(current) && count > 1) {
+          consume();
+          const next = current + (forward ? 1 : -1);
+          if (!event.repeat && next >= 0 && next < count) item.setCurrentImage(next);
+          return;
+        }
+      }
+
+      // A dataset with one frame per task uses the existing task navigation.
+      // Do not invoke postpone/skip or bypass disabled navigation controls.
+      if (!store.hasInterface("topbar:prevnext") || !(forward ? store.canGoNextTask : store.canGoPrevTask)) return;
+      const button = document.querySelector(forward ? '[data-testid="next-task"]' : '[data-testid="prev-task"]');
+      if (!button || button.disabled || button.getAttribute("aria-disabled") === "true") return;
+      consume();
+      if (!event.repeat) button.click();
     };
 
     componentDidMount() {
@@ -989,6 +1015,9 @@ export default observer(
 
       window.addEventListener("resize", this.onResize);
       window.addEventListener("keydown", this.handleFrameArrow, true);
+      window.addEventListener("pointerup", this.releaseFramePointer, true);
+      window.addEventListener("pointercancel", this.releaseFramePointer, true);
+      window.addEventListener("blur", this.releaseFramePointer);
       this.attachObserver(item.containerRef);
       this.updateReadyStatus();
 
@@ -1015,6 +1044,11 @@ export default observer(
       this.detachObserver();
       window.removeEventListener("resize", this.onResize);
       window.removeEventListener("keydown", this.handleFrameArrow, true);
+      window.removeEventListener("pointerup", this.releaseFramePointer, true);
+      window.removeEventListener("pointercancel", this.releaseFramePointer, true);
+      window.removeEventListener("blur", this.releaseFramePointer);
+      window.removeEventListener("mousemove", this.handleGlobalMouseMove);
+      window.removeEventListener("mouseup", this.handleGlobalMouseUp);
       this.cancelTransitionRelease();
       const { item } = this.props;
       if (item && isAlive(item)) item.clearFrameTransitionOverlay();
