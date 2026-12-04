@@ -26,6 +26,7 @@ import { Image } from "./Image";
 import { SkeletonRelationsLayer } from "./SkeletonRelationsLayer";
 import { CameraMosaicOverlay } from "./CameraMosaicOverlay";
 import { ReprojectionLayer } from "./ReprojectionLayer";
+import { SegmentedStage } from "./SegmentedStage";
 
 Konva.showWarnings = false;
 
@@ -1184,6 +1185,7 @@ export default observer(
                 <LoadingOutlined />
               </div>
             ) : imageIsLoaded ? (
+              <SegmentedStage item={item} handlers={{ onClick: this.handleOnClick, onMouseDown: this.handleMouseDown, onMouseMove: this.handleMouseMove, onMouseUp: this.handleMouseUp }} fallback={(
               <EntireStage
                 item={item}
                 crosshairRef={this.crosshairRef}
@@ -1222,6 +1224,7 @@ export default observer(
                 onMouseUp={this.handleMouseUp}
                 onWheel={item.zoom ? this.handleZoom : () => {}}
               />
+              )} />
             ) : null}
           </div>
 
