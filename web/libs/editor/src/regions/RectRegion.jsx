@@ -406,14 +406,14 @@ const RectRegionModel = types.compose(
 const HtxRectangleView = ({ item, setShapeRef }) => {
   const { store } = item;
 
-  const { suggestion } = useContext(ImageViewContext) ?? {};
+  const { suggestion, segmentScale } = useContext(ImageViewContext) ?? {};
   const regionStyles = useRegionStyles(item, { suggestion });
   const stage = item.parent?.stageRef;
 
   const eventHandlers = {};
 
   if (!item.parent) return null;
-  if (!item.inViewPort) return null;
+  if (segmentScale === undefined && !item.inViewPort) return null;
 
   if (!suggestion && !item.isReadOnly()) {
     eventHandlers.onTransform = ({ target }) => {
