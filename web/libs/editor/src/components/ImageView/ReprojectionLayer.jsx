@@ -18,7 +18,7 @@ import { cameraColorOf } from "../Skeleton3D/topology";
  * visible point in the same camera if the original point was deleted.
  * No shape here is interactive or stored in an annotation.
  */
-export const ReprojectionLayer = observer(({ item }) => {
+export const ReprojectionLayer = observer(({ item, embedded = false, segmentScale }) => {
   const state = useContext(ReprojectionContext);
   if ((!state?.enabled && !state?.camerasEnabled) || !state?.data?.joints?.length) return null;
 
@@ -34,7 +34,7 @@ export const ReprojectionLayer = observer(({ item }) => {
       state.width !== width || state.height !== height) return null;
 
   const zoom = item.stageZoom;
-  const viewScale = item.zoomScale;
+  const viewScale = segmentScale ?? item.zoomScale;
   if (!Number.isFinite(zoom) || zoom <= 0 || !Number.isFinite(viewScale) || viewScale <= 0) return null;
 
   // Camera rays are selection-dependent. Reprojection markers AND residual
@@ -67,7 +67,7 @@ export const ReprojectionLayer = observer(({ item }) => {
 
   const pointRadius = (region) => {
     if (!region) return null;
-    const liveRadius = region.shapeRef?.radius?.();
+    const liveRadius = embedded ? null : region.shapeRef?.radius?.();
     // Match the editable KeyPointRegion's local radius and top-level zoom
     // compensation; the entire Stage already owns zoomScale.
     const radius = Number.isFinite(liveRadius) && liveRadius > 0
@@ -232,6 +232,6 @@ export const ReprojectionLayer = observer(({ item }) => {
   }
 
   return (curves.length || projections.length)
-    ? <Layer listening={false}>{curves}{projections}</Layer>
+    ? (embedded ? <Group listening={false}>{curves}{projections}</Group> : <Layer listening={false}>{curves}{projections}</Layer>)
     : null;
 });
