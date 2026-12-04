@@ -11,6 +11,7 @@ import { MachineLearningSettings } from "./MachineLearningSettings/MachineLearni
 import { PredictionsSettings } from "./PredictionsSettings/PredictionsSettings";
 import { StorageSettings } from "./StorageSettings/StorageSettings";
 import { Skeleton3DSettings } from "./Skeleton3DSettings";
+import { CanvasSegmentsSettings } from "./CanvasSegmentsSettings";
 import "./settings.scss";
 
 export const MenuLayout = ({ children, ...routeProps }) => {
@@ -27,6 +28,7 @@ export const MenuLayout = ({ children, ...routeProps }) => {
         GeneralSettings,
         LabelingSettings,
         Skeleton3DSettings,
+        CanvasSegmentsSettings,
         AnnotationSettings,
         MachineLearningSettings,
         PredictionsSettings,
@@ -45,6 +47,7 @@ const pages = {
   AnnotationSettings,
   LabelingSettings,
   Skeleton3DSettings,
+  CanvasSegmentsSettings,
   MachineLearningSettings,
   PredictionsSettings,
   StorageSettings,
