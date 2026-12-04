@@ -1,6 +1,8 @@
 import type React from "react";
+import { useEffect, useRef } from "react";
 import { Modal } from "antd";
 import { sanitizeHtml } from "../../utils/html";
+import { attachInstructionMedia } from "./instructionMedia";
 
 export const InstructionsModal = ({
   title,
@@ -13,47 +15,26 @@ export const InstructionsModal = ({
   visible: boolean;
   onCancel: () => void;
 }) => {
-  const contentStyle: Record<string, string> = { padding: "0 24px 24px", whiteSpace: "pre-wrap" };
+  const content = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!visible || typeof children !== "string" || !content.current) return;
+    return attachInstructionMedia(content.current);
+  }, [visible, children]);
 
   return (
-    <>
-      <Modal
-        title=""
-        open={visible}
-        maskClosable
-        footer={null}
-        closable={true}
-        onCancel={() => onCancel()}
-        width="70%"
-        style={{
-          maxHeight: "calc(100vh - 250px)",
-          minWidth: "400px",
-          maxWidth: "800px",
-          borderRadius: "8px",
-          overflow: "hidden",
-          padding: "0",
-        }}
-        bodyStyle={{ overflow: "auto", maxHeight: "calc(100vh - 250px)", padding: "0px" }}
-      >
-        <h2
-          style={{
-            position: "sticky",
-            top: "0px",
-            background: "white",
-            padding: "24px 24px 20px",
-            margin: "0px",
-            fontWeight: "400",
-            fontSize: "24",
-          }}
-        >
-          {title}
-        </h2>
+    <Modal title="" open={visible} maskClosable footer={null} closable onCancel={onCancel}
+      width="min(1600px, 94vw)"
+      style={{ top: "4vh", maxWidth: "94vw", padding: 0 }}
+      bodyStyle={{ overflow: "auto", maxHeight: "88vh", padding: 0 }}>
+      <h2 style={{ position: "sticky", top: 0, zIndex: 2, background: "white",
+        padding: "20px 24px", margin: 0, fontWeight: 400, fontSize: 24 }}>
+        {title}
+      </h2>
+      <div ref={content} style={{ padding: "0 24px 24px", overflowWrap: "anywhere" }}>
         {typeof children === "string" ? (
-          <p style={contentStyle} dangerouslySetInnerHTML={{ __html: sanitizeHtml(children) }} />
-        ) : (
-          <p style={contentStyle}>{children}</p>
-        )}
-      </Modal>
-    </>
+          <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(children) }} />
+        ) : children}
+      </div>
+    </Modal>
   );
 };
