@@ -97,6 +97,7 @@ export const SegmentedStage = observer(({ item, fallback, handlers }) => {
   const host = useRef(null);
   const gesture = useRef(null);
   const lastCtrlPress = useRef(null);
+  const focusPress = useRef(false);
   const previousFrame = useRef(item.currentImage);
   const sources = sourceSegments(config,item.stageWidth,item.stageHeight,item.naturalWidth,item.naturalHeight);
   const supported = sources.length > 0 && !item.rotation;
@@ -121,8 +122,8 @@ export const SegmentedStage = observer(({ item, fallback, handlers }) => {
     stage.current?.batchDraw();
   }, [layout]);
 
-  // Native capture prevents the first Ctrl click from creating a point before
-  // the double-click is recognized, and prevents pan from starting a drag.
+  // Reserve Ctrl+double-click on empty image space for camera focus.
+  // Ctrl+click on an annotation must reach the native Konva selection handler.
   const point = e => {
     const element = stage.current?.container() ?? item.stageRef?.container();
     const rect = element?.getBoundingClientRect();
@@ -135,9 +136,22 @@ export const SegmentedStage = observer(({ item, fallback, handlers }) => {
   const consume = e => { e.preventDefault(); e.stopPropagation(); };
   const panEvent = e => e.button === 1 || (e.button === 0 && (e.shiftKey ||
     item.getToolsManager().findSelectedTool()?.fullName === "ZoomPanTool"));
+  const hitsAnnotation = e => {
+    const activeStage = stage.current ?? item.stageRef;
+    const p = point(e);
+    // Images, skeletons and reprojection layers are non-listening; any
+    // interactive hit belongs to an annotation or its selection handles.
+    return !!(p && activeStage?.getIntersection(p));
+  };
   const onDown = e => {
+    focusPress.current = false;
     if (!supported || item.pendingImageIndex != null) return;
     if (e.button === 0 && (e.ctrlKey || e.metaKey)) {
+      if (hitsAnnotation(e)) {
+        lastCtrlPress.current = null;
+        return;
+      }
+      focusPress.current = true;
       consume(e);
       const last = lastCtrlPress.current;
       const now = performance.now();
@@ -169,7 +183,7 @@ export const SegmentedStage = observer(({ item, fallback, handlers }) => {
       consume(e);
       gesture.current=null;
       if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-    } else if (supported && (e.ctrlKey || e.metaKey) && e.button===0) consume(e);
+    } else if (focusPress.current && e.button===0) consume(e);
   };
   const onDouble = e => {
     if (!supported || !(e.ctrlKey || e.metaKey) || e.button !== 0 || item.isDrawing || item.pendingImageIndex != null) return;
@@ -263,11 +277,11 @@ export const SegmentedStage = observer(({ item, fallback, handlers }) => {
   if (!supported) return fallback;
   return <div ref={host} style={{position:"absolute",inset:0,touchAction:"none"}}
     onPointerDownCapture={onDown} onPointerMoveCapture={onMove} onPointerUpCapture={onUp}
-    onPointerCancelCapture={()=>{gesture.current=null;}}
-    onMouseDownCapture={e=>{if ((e.ctrlKey||e.metaKey)&&e.button===0 || layout&&panEvent(e)) consume(e);}}
-    onMouseUpCapture={e=>{if ((e.ctrlKey||e.metaKey)&&e.button===0 || gesture.current) consume(e);}}
-    onClickCapture={e=>{if ((e.ctrlKey||e.metaKey)&&e.button===0) consume(e);}}
-    onDoubleClickCapture={e=>{if(e.ctrlKey||e.metaKey) consume(e);}}>
+    onPointerCancelCapture={()=>{gesture.current=null;focusPress.current=false;lastCtrlPress.current=null;}}
+    onMouseDownCapture={e=>{if (focusPress.current && e.button===0 || layout&&panEvent(e)&&!((e.ctrlKey||e.metaKey)&&e.button===0)) consume(e);}}
+    onMouseUpCapture={e=>{if (focusPress.current && e.button===0 || gesture.current) consume(e);}}
+    onClickCapture={e=>{if (focusPress.current && e.button===0) consume(e);}}
+    onDoubleClickCapture={e=>{if(focusPress.current && (e.ctrlKey||e.metaKey)) consume(e);}}>
     {layout ? <Stage ref={stageRef} width={layout.width} height={layout.height} style={{position:"absolute",inset:0,pointerEvents:item.pendingImageIndex!=null?"none":"auto"}}
       onMouseDown={e=>{const t=tileAtScreen(layout,e.currentTarget.getPointerPosition());if(!t)return;e.currentTarget.setAttr("segmentGestureTile",t.id);handlers.onMouseDown(e);}}
       onMouseMove={handlers.onMouseMove}
