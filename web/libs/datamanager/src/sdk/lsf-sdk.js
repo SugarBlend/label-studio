@@ -309,6 +309,7 @@ export class LSFWrapper {
       queueTotal,
       queuePosition,
       commentClassificationConfig,
+      canvasSegments: { ...this.project.canvas_segments_config, projectId: this.project.id },
       skeleton3d: {
         ...this.project.skeleton_3d_config,
         endpoint: `${window.APP_SETTINGS.hostname || ""}/api/projects/${this.project.id}/skeleton-3d/reconstruct/`,

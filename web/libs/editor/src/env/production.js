@@ -56,6 +56,7 @@ function configureApplication(params) {
 
     // communication with the user
     skeleton3d: params.skeleton3d,
+    canvasSegments: params.canvasSegments,
     settings: params.settings || {},
     messages: { ...Messages, ...params.messages },
 

@@ -215,6 +215,8 @@ class Project(ProjectMixin, FsmHistoryStateModel):
     skeleton_3d_config = models.JSONField(
         default=default_skeleton_3d_config, blank=True, help_text='Four-camera skeleton reconstruction configuration'
     )
+    from projects.canvas_segments import default_canvas_segments_config
+    canvas_segments_config = models.JSONField(default=default_canvas_segments_config, blank=True, help_text='Display-only virtual image segments')
     label_config_hash = models.BigIntegerField(null=True, default=None)
     expert_instruction = models.TextField(
         _('expert instruction'), blank=True, null=True, default='', help_text='Labeling instructions in HTML format'

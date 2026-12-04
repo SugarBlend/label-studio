@@ -204,6 +204,13 @@ class ProjectSerializer(FlexFieldsModelSerializer):
 
         return data
 
+    def validate_canvas_segments_config(self, value):
+        from projects.canvas_segments import validate_canvas_segments_config
+        try:
+            return validate_canvas_segments_config(value)
+        except ValueError as exc:
+            raise serializers.ValidationError(str(exc)) from exc
+
     def validate_skeleton_3d_config(self, value):
         from projects.skeleton_3d import validate_config
 
@@ -235,6 +242,7 @@ class ProjectSerializer(FlexFieldsModelSerializer):
             'description',
             'label_config',
             'skeleton_3d_config',
+            'canvas_segments_config',
             'expert_instruction',
             'show_instruction',
             'show_skip_button',
